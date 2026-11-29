@@ -1,9 +1,9 @@
 {
   "id": "./",
-  "name": "KinArc \u2014 Movement & Exercise",
-  "short_name": "KinArc",
-  "description": "Camera-assisted exercise, movement guidance and personal progress.",
-  "start_url": "./#home",
+  "name": "AI Knee Physiotherapy",
+  "short_name": "Knee Physio",
+  "description": "Camera-assisted knee physiotherapy demonstration with movement counting and Hindi support.",
+  "start_url": "./#landing",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f5f1",

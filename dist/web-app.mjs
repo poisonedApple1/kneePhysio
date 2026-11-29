@@ -10,7 +10,7 @@ function network(){status.textContent=navigator.onLine?'':'Offline · downloaded
 addEventListener('online',network);addEventListener('offline',network);network();
 if('serviceWorker' in navigator&&window.isSecureContext){
   navigator.serviceWorker.register('./sw.js').then(reg=>{
-    const offer=()=>{if(!reg.waiting)return;status.replaceChildren(document.createTextNode('An updated KinArc is ready. Finish your session, then reload. '));const b=document.createElement('button');b.textContent='Update app';b.onclick=()=>{if(!get('active').hidden){status.firstChild.textContent='Finish or discard your session before updating. ';return}reg.waiting.postMessage('activate')};status.append(b)};
+    const offer=()=>{if(!reg.waiting)return;status.replaceChildren(document.createTextNode('An updated AI Knee Physiotherapy is ready. Finish your session, then reload. '));const b=document.createElement('button');b.textContent='Update app';b.onclick=()=>{if(!get('active').hidden){status.firstChild.textContent='Finish or discard your session before updating. ';return}reg.waiting.postMessage('activate')};status.append(b)};
     offer();reg.addEventListener('updatefound',()=>{const w=reg.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offer()})});
   }).catch(()=>{status.textContent='Offline installation is unavailable. You can continue online.'});
   let controlled=!!navigator.serviceWorker.controller;
@@ -28,7 +28,7 @@ get('restoreData').onclick=()=>get('backupFile').click();
 get('backupFile').onchange=async e=>{
  try{
   const file=e.target.files[0];if(!file)return;if(file.size>10000000)throw Error('Backup is too large.');
-  const backup=JSON.parse(await file.text());if(backup.format!=='kinarc-backup'||backup.version!==1||!backup.data||typeof backup.data!=='object')throw Error('Choose a KinArc backup.');
+  const backup=JSON.parse(await file.text());if(backup.format!=='kinarc-backup'||backup.version!==1||!backup.data||typeof backup.data!=='object')throw Error('Choose a AI Knee Physiotherapy backup.');
   const entries=Object.entries(backup.data);for(const [k,v] of entries){if(!k.startsWith('kinarc.')||typeof v!=='string')throw Error('Invalid backup entry.');if(/members|sessions|routine/.test(k))JSON.parse(v)}
   const members=JSON.parse(backup.data['kinarc.members.v1']||'null');
   if(!Array.isArray(members)||!members.length||members.some(m=>!m||typeof m.id!=='string'||typeof m.name!=='string'))throw Error('Invalid profiles in backup.');

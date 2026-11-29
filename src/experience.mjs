@@ -20,7 +20,7 @@ export function setupExperience({read,profile,select,refresh}){
   const s=activitySummary(rows),goal=Number(store.getItem('kinarc.weeklyGoal.'+profile().id)||3);
   const c=identity();
   $('welcomeName').textContent=c?.user
-   ?'Welcome back, '+(c.user.displayName||c.user.email||'KinArc member')
+   ?'Welcome back, '+(c.user.displayName||c.user.email||'AI Knee Physiotherapy member')
    :(profile().name==='My workshop'?'Ready for your next session?':'Welcome back, '+profile().name+'.');
   document.querySelector('.home-stats').hidden=s.tracked.length===0;$('weekDays').textContent=s.weekDays+' / '+goal;$('weekReps').textContent=s.weekReps;$('homeStreak').textContent=s.streak+(s.streak===1?' day':' days');
   $('weeklyGoal').value=String(goal);$('weekProgress').max=goal;$('weekProgress').value=Math.min(goal,s.weekDays);

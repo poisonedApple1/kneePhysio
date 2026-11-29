@@ -1,4 +1,4 @@
-/* KinArc design system: editorial public pages, focused movement workspace. */
+/* AI Knee Physiotherapy design system: editorial public pages, focused movement workspace. */
 @font-face{font-family:Manrope;src:url('fonts/manrope-latin.woff2') format('woff2');font-style:normal;font-weight:200 800;font-display:swap}
 :root{color-scheme:light;--paper:#f5f5f1;--cream:#fff;--ink:#202823;--muted:#626b65;--terra:#b9472b;--accent-soft:#f9e7df;--sage:#3f7358;--rim:#dce1db;--nav:#1e2b25;--nav-text:#e8ede8;--surface-alt:#eceee8;--radius:12px;--shadow:0 8px 28px #16251b0c;--space:8px;--ease:160ms ease;--font:Manrope,system-ui,-apple-system,sans-serif}
 :root[data-theme=dark]{color-scheme:dark;--paper:#151c19;--cream:#1d2722;--ink:#edf1ec;--muted:#b3bdb5;--terra:#f08c6d;--accent-soft:#3e2d26;--sage:#8dc6a1;--rim:#3a4740;--nav:#111a15;--surface-alt:#28342c;--shadow:none}

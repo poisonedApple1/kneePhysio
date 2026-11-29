@@ -243,7 +243,7 @@ function route(){
   if(page==='home')updateExperience?.();
   if(page==='journal')journal();
   if(page==='plan')refreshPlan();
-  const titles={home:'Overview',landing:'Camera-assisted exercise',library:'Exercise library',workbench:'Workout',journal:'Workout history',profiles:'Account & profiles',plan:'Routine planner',details:store.getItem('kinarc.lastDetail')||'Exercise guide'};document.title=(titles[page]||page[0].toUpperCase()+page.slice(1))+' · KinArc';document.dispatchEvent(new CustomEvent('kinarc-route',{detail:page}));
+  const titles={home:'Overview',landing:'Camera-assisted exercise',library:'Exercise library',workbench:'Workout',journal:'Workout history',profiles:'Account & profiles',plan:'Routine planner',details:store.getItem('kinarc.lastDetail')||'Exercise guide'};document.title=(titles[page]||page[0].toUpperCase()+page.slice(1))+' · AI Knee Physiotherapy';document.dispatchEvent(new CustomEvent('kinarc-route',{detail:page}));
   if(page!=='workbench')plannedItem=null;
   window.scrollTo({top:0,behavior:'instant'})
 }

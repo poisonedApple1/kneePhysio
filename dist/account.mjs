@@ -3,10 +3,10 @@ import {database,snapshot,restoreSnapshot,validateSnapshot} from './account-stor
 import {notify,ask} from './ui.mjs';
 import {setupSync} from './sync.mjs';
 const $=id=>document.getElementById(id),c=identity();
-$('accountIdentity').textContent=c?.user?`${c.user.displayName||'KinArc member'} · ${c.user.email||'Google account'}`:'Guest workspace · saved on this device';
+$('accountIdentity').textContent=c?.user?`${c.user.displayName||'AI Knee Physiotherapy member'} · ${c.user.email||'Google account'}`:'Guest workspace · saved on this device';
 $('accountStatus').textContent=c?.user?'Signed in. Local workspace ready. Cloud synchronization is optional.':c?'Continue as a guest or sign in with Google.':'Google sign-in is unavailable. Guest features remain available.';
 if(c?.user){
- $('welcomeName').textContent='Welcome back, '+(c.user.displayName||c.user.email||'KinArc member');
+ $('welcomeName').textContent='Welcome back, '+(c.user.displayName||c.user.email||'AI Knee Physiotherapy member');
  document.querySelectorAll('.owner').forEach(a=>a.textContent=c.user.displayName||c.user.email||'My account');
 }
 $('googleLogin').hidden=!!c?.user;$('googleLogin').disabled=!c;$('accountLogout').hidden=!c?.user;

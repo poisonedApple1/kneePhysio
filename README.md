@@ -1,6 +1,6 @@
-# KinArc — Camera-assisted exercise
+# AI Knee Physiotherapy
 
-KinArc is an installable, local-first movement web app with a dedicated public website and a focused workout interface. It includes guided exercise details, narrated demonstrations, multiple-set workouts, local video analysis, named routines, progress reports, account isolation and optional local generative coaching.
+AI Knee Physiotherapy is an installable, local-first movement web app with a dedicated public website and a focused workout interface. It includes guided exercise details, narrated demonstrations, multiple-set workouts, local video analysis, named routines, progress reports, account isolation and optional local generative coaching.
 
 ## Live demo
 
