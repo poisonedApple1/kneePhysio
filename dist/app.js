@@ -11,6 +11,8 @@ import {setupPlan} from './plan.mjs';
 import {setupReport} from './report.mjs';
 import {portrait} from './character.mjs';
 import {knee,CycleTracker} from './tracker.mjs';
+import {kneeCountingRange} from './rehab-safety.mjs';
+import {LiberalKneeTracker,PartialKneePose} from './liberal-knee.mjs';
 const $=id=>document.getElementById(id);
 $('goal').replaceChildren(...Array.from({length:100},(_,i)=>new Option(String(i+1),String(i+1),false,i===4)));
 const canvas=document.querySelector('.monitor canvas'), ctx=canvas.getContext('2d'), video=document.querySelector('video');
@@ -67,7 +69,13 @@ function readout(s){
   if(s.tracker.min!==null){s.observedMin=Math.min(s.observedMin??180,s.tracker.min);s.observedMax=Math.max(s.observedMax??0,s.tracker.max)}
   $('finish').disabled=s.saving||s.observedMin==null;const t=Math.floor(time(s));$('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   $('sessionProgress').max=s.goal;$('sessionProgress').value=Math.min(s.goal,s.tracker.reps);$('phaseHint').textContent=s.paused?'Paused · resume when ready':s.tracker.reps>=s.goal?'Target reached. Finish & save when ready.':s.tracker.phase==='waiting'?'Find the starting position and hold briefly.':s.tracker.phase==='bent'?'Return slowly to complete this repetition.':'Move toward the target, then return.';
-  $('angle').textContent=s.tracker.angle===null?'—':Math.round(s.tracker.angle)+'°';$('count').textContent=s.tracker.reps+' / '+s.goal;$('setReadout').textContent='Set '+s.workout.set+' / '+s.workout.config.sets;
+  if(baseExercise(s.exercise)==='Knee bend'&&!s.paused&&s.workout.state==='active'&&s.tracker.reps<s.goal){
+    const hi=store.getItem('kinarc.language')==='hi';
+    const start=Math.round((s.tracker.range.start-s.tracker.tolerance)*10)/10,end=Math.round((s.tracker.range.end+s.tracker.tolerance)*10)/10;
+    $('phaseHint').textContent=s.tracker.phase==='extended'?(hi?'धीरे मोड़ें: '+end+'° या कम, फिर वापस लाएँ।':'Bend slowly to '+end+'° or lower, then return.'):(hi?'धीरे वापस लाएँ: '+start+'° या अधिक। थोड़ी देर स्थिर रहें।':'Return slowly to '+start+'° or higher and hold briefly.');
+  }
+  document.dispatchEvent(new CustomEvent('kinarc-rehab-readout',{detail:s}));
+  $('angle').textContent=s.tracker.angle===null||s.partialEstimate?'—':Math.round(s.tracker.angle)+'°';$('count').textContent=s.tracker.reps+' / '+s.goal;$('setReadout').textContent='Set '+s.workout.set+' / '+s.workout.config.sets;
   const state=s.workout.state;$('workoutState').textContent=state==='countdown'?'Starting in '+s.workout.remaining(performance.now()):state==='rest'?'Rest · '+s.workout.remaining(performance.now())+'s':state==='positioning'?'Position your body and hold steady':state==='complete'?(s.mode==='Video file'?'Analysis complete':'Workout complete'):state==='paused'?'Paused':s.mode==='Video file'?'Analyzing video':'Tracking movement';
 }
 function cue(text){
@@ -79,22 +87,27 @@ function consume(s,result,t){
   const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;
   ctx.clearRect(0,0,w,h);
   if($('skeletonToggle').checked)drawFullSkeleton(result.poseLandmarks,w,h);
-  const obs=knee(result.poseLandmarks,s.side,w,h,s.exercise);
+  const obs=s.partialPose?s.partialPose.observe(result.poseLandmarks,w,h,t):knee(result.poseLandmarks,s.side,w,h,s.exercise);
+  s.partialEstimate=!!obs?.estimated;if(obs?.estimated)s.usedPartialPose=true;if(obs?.reset){s.tracker.resetSignal();s.previousPose=null}
+  document.dispatchEvent(new CustomEvent('kinarc-rehab-frame',{detail:{session:s,angle:obs?.angle,estimated:obs?.estimated}}));
   if(s.mode!=='Video file'){s.workout.positioned(!!obs,performance.now());advance(s);if(s.workout.state!=='active'){readout(s);return}}
   if(obs&&s.previousPose&&t-s.previousPose.time<350){const old=s.previousPose.points,dx=obs.pixels.map((p,i)=>p.x-old[i].x),dy=obs.pixels.map((p,i)=>p.y-old[i].y),mx=dx.reduce((a,b)=>a+b,0)/dx.length,my=dy.reduce((a,b)=>a+b,0)/dy.length;if(Math.hypot(mx/w,my/h)>.12&&dx.every((x,i)=>Math.hypot((x-mx)/w,(dy[i]-my)/h)<.04)){s.tracker.resetSignal();s.previousPose={points:obs.pixels,time:t};cue('View moved suddenly. Hold the camera steady and return to the start.');return}}
   s.previousPose=obs?{points:obs.pixels,time:t}:null;
   s.tracker.observe(obs?.angle,t,obs?.secondary);if(s.mode==='Video file'&&obs){s.timeline.push({time:Math.round(t)/1000,angle:Math.round(obs.angle),reps:s.tracker.reps});if(s.timeline.length>1500)s.timeline=s.timeline.filter((_,i)=>i%2===0)}
   advance(s);
-  s.buddy.update({visible:!!obs,issue:correction(s.exercise,result.poseLandmarks,s.side,w,h,obs),angle:obs?.angle,secondaryAngle:obs?.secondary,side:s.side,frameAspect:w/h,
+  if(!obs?.estimated)s.buddy.update({visible:!!obs,issue:correction(s.exercise,result.poseLandmarks,s.side,w,h,obs),angle:obs?.angle,secondaryAngle:obs?.secondary,side:s.side,frameAspect:w/h,
       joints:result.poseLandmarks?.map((p,i)=>({index:i,x:Math.round(p.x*1000)/1000,y:Math.round(p.y*1000)/1000,visibility:Math.round(p.visibility*100)/100})).filter(p=>[11,12,13,14,15,16,23,24,25,26,27,28].includes(p.index)),
       reps:s.tracker.reps,phase:s.tracker.phase},performance.now());
-  $('visibilityState').textContent=obs?'Required joints visible':'Tracking interrupted · show the required joints';
-  if(obs)coach(s)
+  $('visibilityState').textContent=obs?(obs.estimated?'Partial leg visible · estimated movement counting; knee angle unavailable':'Knee landmarks visible'):'Show at least the knee and ankle or heel. Brief gaps are tolerated.';
+  if(obs&&!obs.estimated)coach(s)
+  else if(obs?.estimated)cue('Partial-view demo: move your lower leg and return. Knee angle limits cannot be checked reliably.')
   else cue('Tracking paused. Keep all the joints named in the exercise guide visible.');
   readout(s);
 }
 function begin(mode){
-  const s={mode,side:$('side').value,exercise:$('exercise').value,goal:Number($('goal').value),tracker:new CycleTracker($('exercise').value,{start:Number($('rangeStart').value),end:Number($('rangeEnd').value)}),started:performance.now(),closed:false};
+  const s={mode,side:$('side').value,exercise:$('exercise').value,goal:Number($('goal').value),tracker:new CycleTracker($('exercise').value,baseExercise($('exercise').value)==='Knee bend'?kneeCountingRange(Number($('rangeStart').value),Number($('rangeEnd').value)):{start:Number($('rangeStart').value),end:Number($('rangeEnd').value)}),started:performance.now(),closed:false};
+  if(mode==='Camera'&&s.exercise==='Knee bend'){s.tracker=new LiberalKneeTracker({start:Number($('rangeStart').value),end:Number($('rangeEnd').value)});s.partialPose=new PartialKneePose(s.side);}
+  document.dispatchEvent(new CustomEvent('kinarc-rehab-frame',{detail:{session:s,angle:null}}));
   s.timeline=[];s.workout=new Workout({sets:mode==='Video file'?1:Number($('sets').value),reps:s.goal,rest:Number($('restSeconds').value)});if(mode==='Video file')s.workout.state='active';
   s.buddy=new WebCoach(s.exercise,s.goal,voice);s.pausedMs=0;$('pauseSession').hidden=false;$('pauseSession').disabled=false;$('pauseSession').textContent='Pause session';
   $('endSession').hidden=false;
@@ -109,7 +122,7 @@ function release(s){
   Promise.resolve(s.pending).catch(()=>{}).then(()=>s.pose?.close()).catch(()=>{});
 }
 function end(s){
-  if(current!==s)return;release(s);current=null;for(const id of ['sets','restSeconds','rangeStart','rangeEnd'])$(id).disabled=false;$('exercise').disabled=$('goal').disabled=false;$('active').hidden=true;$('start').hidden=false;$('side').disabled=false;$('coachMode').disabled=$('cameraFacing').disabled=false;$('badge').textContent='Ready';$('pauseSession').hidden=true;$('endSession').hidden=true;if($('cameraInstruction'))$('cameraInstruction').textContent='Choose a source to begin.';rehearsal();
+  if(current!==s)return;release(s);current=null;document.dispatchEvent(new Event('kinarc-rehab-ended'));for(const id of ['sets','restSeconds','rangeStart','rangeEnd'])$(id).disabled=false;$('exercise').disabled=$('goal').disabled=false;$('active').hidden=true;$('start').hidden=false;$('side').disabled=false;$('coachMode').disabled=$('cameraFacing').disabled=false;$('badge').textContent='Ready';$('pauseSession').hidden=true;$('endSession').hidden=true;if($('cameraInstruction'))$('cameraInstruction').textContent='Choose a source to begin.';rehearsal();
 }
 async function startVision(file){
   if(current)return;
@@ -162,7 +175,7 @@ async function startVision(file){
 }
 $('demo').onclick=()=>{
   if(current)return;let s;try{s=begin('Clay rehearsal')}catch(e){notify(e.message);return}cue('Rehearsal uses an animated signal. Its journal entry is labeled separately.');
-  function tick(t){if(s.closed)return;if(s.workout.state==='complete'){readout(s);return}if(s.paused){s.frame=requestAnimationFrame(tick);return}const range=s.tracker.range,raised=exercises[s.exercise].raised,start=raised?Math.max(2,range.start-10):Math.min(178,range.start+10),end=raised?Math.min(178,range.end+10):Math.max(2,range.end-10),progress=(1-Math.cos((t-s.started-s.pausedMs)/700))/2,angle=start+(end-start)*progress;rehearsal(angle);s.workout.positioned(true,t);advance(s);if(s.workout.state==='active'){s.tracker.observe(angle,t,baseExercise(s.exercise)==='Hip hinge'?155:angle);advance(s)}coach(s);if(s.workout.state==='active')s.buddy.update({visible:true,reps:s.tracker.reps,phase:s.tracker.phase},t);readout(s);s.frame=requestAnimationFrame(tick)}
+  function tick(t){if(s.closed)return;if(s.workout.state==='complete'){readout(s);return}if(s.paused){s.frame=requestAnimationFrame(tick);return}const range=s.tracker.range,raised=exercises[s.exercise].raised,start=raised?Math.max(2,range.start-10):Math.min(178,range.start+10),end=raised?Math.min(178,range.end+10):Math.max(2,range.end-10),progress=(1-Math.cos((t-s.started-s.pausedMs)/700))/2,angle=start+(end-start)*progress;rehearsal(angle);document.dispatchEvent(new CustomEvent('kinarc-rehab-frame',{detail:{session:s,angle}}));s.workout.positioned(true,t);advance(s);if(s.workout.state==='active'){s.tracker.observe(angle,t,baseExercise(s.exercise)==='Hip hinge'?155:angle);advance(s)}coach(s);if(s.workout.state==='active')s.buddy.update({visible:true,reps:s.tracker.reps,phase:s.tracker.phase},t);readout(s);s.frame=requestAnimationFrame(tick)}
   tick(performance.now())
 };
 $('camera').onclick=()=>startVision();$('upload').onclick=()=>$('file').click();
@@ -173,8 +186,8 @@ $('endSession').onclick=()=>$('cancel').click();
 $('skeletonToggle').onchange=()=>{if(!$('skeletonToggle').checked){ctx.clearRect(0,0,canvas.width,canvas.height)}};
 $('finish').onclick=async()=>{
   const s=current;if(!s||(s.observedMin??s.tracker.min)===null||s.saving)return;s.saving=true;$('finish').disabled=true;
-  const min=s.observedMin??s.tracker.min,max=s.observedMax??s.tracker.max;const reps=s.mode==='Video file'?s.tracker.reps:s.workout.total+(s.workout.state==='complete'||s.workout.state==='rest'?0:s.tracker.reps);const row={setsCompleted:s.mode==='Video file'&&s.tracker.reps>=s.goal?1:s.workout.completed.length,setsPlanned:s.workout.config.sets,completedSets:s.workout.completed,timeline:s.timeline,range:s.tracker.range,id:crypto.randomUUID(),note:$('reflection').value.trim(),planId:plannedItem,date:new Date().toISOString(),mode:s.mode,side:s.side,exercise:s.exercise,goal:s.goal,seconds:s.mode==='Video file'&&s.analyzed?Math.round(video.duration):Math.floor(time(s)),min,max,reps};
-  try{store.setItem(storageKey(),JSON.stringify([row,...records()]));await database.flush();store.removeItem('kinarc.draft');await database.flush();end(s);journal();updateExperience?.();document.dispatchEvent(new CustomEvent('kinarc-saved',{detail:row}));$('summaryContent').textContent=row.exercise+' · '+row.side+' side · '+row.reps+' / '+row.goal*row.setsPlanned+' reps · '+row.setsCompleted+' / '+row.setsPlanned+' sets · '+Math.floor(row.seconds/60)+'m '+row.seconds%60+'s';$('summaryNote').textContent=row.mode==='Clay rehearsal'?'Rehearsal saved separately. It does not count toward your tracked streak.':'Saved to '+member.name+'’s journal. Observed angles: '+row.min+'°–'+row.max+'°.';$('sessionSummary').showModal();cue('Saved to your practice journal.')}catch{s.saving=false;$('finish').disabled=false;cue('Saving failed. Check browser storage and try again.')}
+  const min=s.observedMin??s.tracker.min,max=s.observedMax??s.tracker.max;const reps=s.mode==='Video file'?s.tracker.reps:s.workout.total+(s.workout.state==='complete'||s.workout.state==='rest'?0:s.tracker.reps);const row={rehab:s.rehab?{plan:s.rehab.plan,warnings:s.rehab.warnings}:null,setsCompleted:s.mode==='Video file'&&s.tracker.reps>=s.goal?1:s.workout.completed.length,setsPlanned:s.workout.config.sets,completedSets:s.workout.completed,timeline:s.timeline,range:s.tracker.range,id:crypto.randomUUID(),note:$('reflection').value.trim(),planId:plannedItem,date:new Date().toISOString(),mode:s.mode,side:s.side,exercise:s.exercise,goal:s.goal,seconds:s.mode==='Video file'&&s.analyzed?Math.round(video.duration):Math.floor(time(s)),min:s.usedPartialPose?null:min,max:s.usedPartialPose?null:max,measurementKind:s.usedPartialPose?'partial-view-motion':'projected-joint-angle',reps};
+  try{store.setItem(storageKey(),JSON.stringify([row,...records()]));await database.flush();store.removeItem('kinarc.draft');await database.flush();end(s);journal();updateExperience?.();document.dispatchEvent(new CustomEvent('kinarc-saved',{detail:row}));$('summaryContent').textContent=row.exercise+' · '+row.side+' side · '+row.reps+' / '+row.goal*row.setsPlanned+' reps · '+row.setsCompleted+' / '+row.setsPlanned+' sets · '+Math.floor(row.seconds/60)+'m '+row.seconds%60+'s';$('summaryNote').textContent=row.mode==='Clay rehearsal'?'Rehearsal saved separately. It does not count toward your tracked streak.':(row.min===null?'Saved estimated demo reps. Joint-angle range is unavailable for partial-view sessions.':'Saved to '+member.name+'’s journal. Observed angles: '+row.min+'°–'+row.max+'°.');$('sessionSummary').showModal();cue('Saved to your practice journal.')}catch{s.saving=false;$('finish').disabled=false;cue('Saving failed. Check browser storage and try again.')}
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&current){end(current);cue('Session stopped because the app moved to the background. Start a new session when ready.')}});
 window.addEventListener('beforeunload',e=>{if(current?.tracker.reps>0){e.preventDefault();e.returnValue=''}});
@@ -220,8 +233,9 @@ const pages={landing:'landing',library:'library',about:'about',privacy:'privacy'
 function route(){
   let page=location.hash.slice(1);if(page==='how'){page='landing';setTimeout(()=>{if(document.body.dataset.page==='landing')document.getElementById('howSection').scrollIntoView({behavior:'smooth'})},50)}
   if(!Object.hasOwn(pages,page)){
-   page=store.getItem('kinarc.onboarding.done')==='yes'?'home':'landing';
+   page='landing';
   }
+  if(!['landing','workbench','journal','privacy','terms','profiles','help'].includes(page))page='landing';
   document.body.dataset.page=page;
   if(current && page!=='workbench'){history.replaceState(null,'','#workbench');page='workbench';cue('Finish or discard this session before leaving practice.')}
   for(const [name,id] of Object.entries(pages))$(id).hidden=name!==page;

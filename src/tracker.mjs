@@ -81,7 +81,7 @@ export function knee(points, side, width, height, exercise="Knee bend") {
 }
 
 export class CycleTracker {
-  constructor(exercise="Knee bend",range={}){this.exercise=exercise;const def=exercises[exercise]||exercises["Knee bend"];this.range={start:range.start??def.start,end:range.end??def.end};if(!Number.isFinite(this.range.start)||!Number.isFinite(this.range.end)||this.range.start<0||this.range.start>180||this.range.end<0||this.range.end>180||Math.abs(this.range.start-this.range.end)<10||(def.raised?this.range.start>=this.range.end:this.range.start<=this.range.end))throw Error("Keep the two endpoints at least 10 degrees apart in the exercise direction.");this.reps=0;this.min=null;this.max=null;this.resetSignal()}
+  constructor(exercise="Knee bend",range={}){this.exercise=exercise;const def=exercises[exercise]||exercises["Knee bend"];this.range={start:range.start??def.start,end:range.end??def.end};if(!Number.isFinite(this.range.start)||!Number.isFinite(this.range.end)||this.range.start<0||this.range.start>180||this.range.end<0||this.range.end>180||Math.abs(this.range.start-this.range.end)<10||(def.raised?this.range.start>=this.range.end:this.range.start<=this.range.end))throw Error("Keep the two endpoints at least 10 degrees apart in the exercise direction.");this.tolerance=range.tolerance??0;if(!Number.isFinite(this.tolerance)||this.tolerance<0||this.tolerance>Math.abs(this.range.start-this.range.end)/4)throw Error("Invalid endpoint tolerance.");if(this.tolerance)this.range.tolerance=this.tolerance;this.reps=0;this.min=null;this.max=null;this.resetSignal()}
   resetSignal(){this.angle=null;this.phase='waiting';this.last=null;this.zone=null;this.since=0}
   observe(value, time, secondary){
     if (!Number.isFinite(value)){this.resetSignal();return}
@@ -93,7 +93,8 @@ export class CycleTracker {
     const n=Math.round(this.angle);
     this.min=this.min===null?n:Math.min(n,this.min);this.max=this.max===null?n:Math.max(n,this.max);
     const name=baseExercise(this.exercise); const raise=name==='Arm raise';
-    const zone=(raise?this.angle<=this.range.start:this.angle>=this.range.start)?'extended':(raise?this.angle>=this.range.end:this.angle<=this.range.end)?'bent':'between';
+    // Optional inward endpoint margin keeps counting separate from safety limits.
+    const zone=(raise?this.angle<=this.range.start+this.tolerance:this.angle>=this.range.start-this.tolerance)?'extended':(raise?this.angle>=this.range.end-this.tolerance:this.angle<=this.range.end+this.tolerance)?'bent':'between';
     if(zone!==this.zone){this.zone=zone;this.since=time}
     if(time-this.since<180)return;
     if(zone==='extended'){if(this.phase==='bent')this.reps++;this.phase='extended'}

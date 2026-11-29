@@ -26,7 +26,7 @@ function onboarding(){const dialog=$('onboarding');let step=Number(store.getItem
 $('reopenOnboarding').onclick=onboarding;
 const publicRoutes=['landing','about','privacy','terms','help','library','details'];
 function offerSetup(){if(store.getItem('kinarc.onboarding.done')!=='yes'&&!publicRoutes.includes(document.body.dataset.page)&&!$('onboarding').open)onboarding()}
-document.addEventListener('kinarc-route',offerSetup);offerSetup();
+// The knee MVP starts directly; profile setup remains available in account settings.
 function favorites(){return JSON.parse(store.getItem('kinarc.favorites.'+api.profile().id)||'[]')}
 function exerciseImage(e){const img=document.createElement('img');img.src='images/exercises/'+e.id+'.svg';img.alt=e.name+' movement illustration';img.width=480;img.height=360;img.loading='lazy';return img}
 function showDetail(name){
@@ -45,7 +45,7 @@ function showDetail(name){
 }
 for(const tile of $('shelf').children){const e=exercises[tile.dataset.exercise];tile.querySelector('canvas').replaceWith(exerciseImage(e));tile.append(node('small','Camera & video tracking','tracking-label'));tile.onclick=()=>showDetail(e.name)}
 function discovery(target,names){const root=$(target);root.replaceChildren();for(const name of names){const e=exercises[name],button=node('button','','public-exercise');button.append(exerciseImage(e),node('strong',name),node('small',e.area+' · '+e.level+' · '+e.equipment));button.onclick=()=>showDetail(name);root.append(button)}}
-discovery('publicExerciseGrid',['Knee bend','Elbow curl','Bodyweight squat']);discovery('homeDiscovery',['Mini squat','Arm raise','Hip hinge']);
+discovery('publicExerciseGrid',['Knee bend','Elbow curl','Bodyweight squat']);discovery('homeDiscovery',['Knee bend']);
 
 const filterFavorites=node('button','Show favorites');filterFavorites.id='favoriteFilter';filterFavorites.setAttribute('aria-pressed','false');filterFavorites.onclick=()=>{const active=filterFavorites.dataset.active!=='yes';filterFavorites.dataset.active=active?'yes':'no';filterFavorites.textContent=active?'Show all movements':'Show favorites';filterFavorites.setAttribute('aria-pressed',String(active));$('exerciseSearch').dispatchEvent(new Event('input'))};document.querySelector('.shelf-tools').append(filterFavorites);
 function progress(){const rows=api.records(),s=activitySummary(rows),tracked=s.tracked;const root=$('lifetimeStats');root.replaceChildren();const sets=tracked.reduce((n,r)=>n+(r.setsCompleted||0),0),seconds=tracked.reduce((n,r)=>n+r.seconds,0),reps=tracked.reduce((n,r)=>n+r.reps,0);for(const [label,value] of [['Tracked sessions',tracked.length],['Tracked repetitions',reps],['Practice time',seconds<60?seconds+' sec':Math.floor(seconds/60)+' min'],['Completed sets',sets]]){const c=node('article','');c.append(node('small',label),node('strong',value));root.append(c)}
